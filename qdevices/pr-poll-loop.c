@@ -37,6 +37,7 @@
 #include <syslog.h>
 #include <unistd.h>
 #include <signal.h>
+#include <time.h>
 
 #include <arpa/inet.h>
 #include <sys/queue.h>
@@ -541,6 +542,15 @@ pr_poll_loop_add_prfd(struct pr_poll_loop *poll_loop, PRFileDesc *prfd,
 	    user_data1, user_data2));
 }
 
+static void timespec_diff(const struct timespec *start, const struct timespec *end, struct timespec *result) {
+    result->tv_sec = end->tv_sec - start->tv_sec;
+    result->tv_nsec = end->tv_nsec - start->tv_nsec;
+    
+    if (result->tv_nsec < 0) {
+        result->tv_sec--;
+        result->tv_nsec += 1000000000L;
+    }
+}
 int
 pr_poll_loop_exec(struct pr_poll_loop *poll_loop)
 {
@@ -555,9 +565,8 @@ pr_poll_loop_exec(struct pr_poll_loop *poll_loop)
         static sigset_t procmask;
         siginfo_t sinfo;
         static int first = 0;
-        struct timespec timeout;
-        timeout.tv_sec = 0;
-        timeout.tv_nsec = 0;
+        struct timespec timeout = {0, 0};
+        struct timespec t_last, t_now;
 
         if (first == 0) {
 openlog("my_app", LOG_PID,LOG_USER);
@@ -571,6 +580,7 @@ syslog(LOG_INFO, "#### YAMAUCHI #### pr_poll_loop_exec : SIGMASK set");
                 sigaddset(&procmask, SIGUSR2);
                 sigprocmask(SIG_BLOCK, &procmask, NULL);
                 first = 1;
+                clock_gettime(CLOCK_MONOTONIC, &t_last);
 closelog();
         }
 
@@ -586,7 +596,12 @@ syslog(LOG_INFO, "#### YAMAUCHI #### pr_poll_loop_exec : pid = %d", pid);
 
         sig = sigtimedwait(&procmask, &sinfo, &timeout);
         if (sig > 0 ) {
-syslog(LOG_INFO, "#### YAMAUCHI #### pr_poll_loop_exec : GET1 SIGNAL pid = %d signal=%d sinfo.si_pid = %d", pid, sig, sinfo.si_pid);
+            struct timespec diffs;
+           
+            clock_gettime(CLOCK_MONOTONIC, &t_now);
+            timespec_diff(&t_last, &t_now, &diffs);
+syslog(LOG_INFO, "#### YAMAUCHI #### pr_poll_loop_exec : GET1 SIGNAL pid = %d signal=%d sinfo.si_pid = %d diff sec = %ld", pid, sig, sinfo.si_pid, diffs.tv_sec);
+            t_last = t_now;
         } else {
 syslog(LOG_INFO, "#### YAMAUCHI #### pr_poll_loop_exec : NOT SIGNAL pid = %d ", pid);
         }
