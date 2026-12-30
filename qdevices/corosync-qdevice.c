@@ -35,6 +35,7 @@
 #include <err.h>
 #include <signal.h>
 #include <stdio.h>
+#include <signal.h>
 
 #include "dynar.h"
 #include "dynar-str.h"
@@ -112,6 +113,18 @@ qdevice_run_main_loop(struct qdevice_instance *instance)
 	log(LOG_DEBUG, "Running QDevice main loop");
 
 	restart_loop = 1;
+#if 0
+        sigaddset(&procmask, SIGCHLD);
+        sigaddset(&procmask, SIGTERM);
+        sigaddset(&procmask, SIG_LIVENESS);
+        sigaddset(&procmask, SIG_EXITREQ);
+        sigaddset(&procmask, SIG_TEST);
+        sigaddset(&procmask, SIG_PCMK_UNHEALTHY);
+        sigaddset(&procmask, SIG_RESTART);
+        sigaddset(&procmask, SIGUSR1);
+        sigaddset(&procmask, SIGUSR2);
+        sigprocmask(SIG_BLOCK, &procmask, NULL);
+#endif
 
 	while (restart_loop) {
 		res = qdevice_model_pre_poll_loop(instance);

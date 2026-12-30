@@ -39,6 +39,7 @@
 #include <stdlib.h>
 #include <string.h>
 #include <unistd.h>
+#include <sys/types.h>
 
 #include "dynar-str.h"
 #include "qdevice-config.h"
@@ -47,6 +48,11 @@
 #include "qdevice-heuristics-worker-instance.h"
 #include "qdevice-heuristics-worker-log.h"
 #include "qdevice-heuristics-worker-cmd.h"
+
+//YAMAUCHI
+#define SIG_LIVENESS (SIGRTMIN + 1)     /* report liveness of the disk */
+#define SIG_EXITREQ  (SIGRTMIN + 2)     /* exit request to inquisitor */
+#define SIG_RESTART  (SIGRTMIN + 4)     /* trigger restart of all failed disk */
 
 /*
  * Declarations
@@ -177,6 +183,13 @@ qdevice_heuristics_worker_exec_timeout_timer_callback(void *data1, void *data2)
 	return (0);
 }
 
+static int sigqueue_zero(pid_t pid, int sig)
+{
+    union sigval signal_value;
+    memset(&signal_value, 0, sizeof(signal_value));
+
+    return sigqueue(pid, sig, signal_value);
+}
 static int
 qdevice_heuristics_worker_poll(struct qdevice_heuristics_worker_instance *instance)
 {
@@ -184,7 +197,17 @@ qdevice_heuristics_worker_poll(struct qdevice_heuristics_worker_instance *instan
 	struct pollfd poll_input_fd;
 	uint32_t timeout;
 	int plist_summary;
-
+        pid_t ppid = getppid();
+#if 1
+//YAMAUCHI 
+openlog("my_app", LOG_PID,LOG_USER);
+syslog(LOG_INFO, "#### YAMAUCHI #### qdevice_heuristics_worker_poll : ppid = %d", ppid);
+        if (ppid > 0) {
+//            sigqueue_zero(ppid, SIG_LIVENESS);
+             ;
+        }
+closelog();
+#endif
 	/*
 	 * Poll command input
 	 */
@@ -287,6 +310,17 @@ qdevice_heuristics_worker_poll(struct qdevice_heuristics_worker_instance *instan
 	if (instance->schedule_exit) {
 		return (-1);
 	}
+#if 1
+//YAMAUCHI 
+openlog("my_app", LOG_PID,LOG_USER);
+syslog(LOG_INFO, "#### YAMAUCHI #### qdevice_heuristics_worker_poll : ppid = %d", ppid);
+        if (ppid > 0) {
+syslog(LOG_INFO, "#### YAMAUCHI #### qdevice_heuristics_worker_poll : SEND SIGNAL qppid = %d", ppid);
+            sigqueue_zero(ppid, SIG_LIVENESS);
+             ;
+        }
+closelog();
+#endif
 
 	return (0);
 }

@@ -33,6 +33,10 @@
  */
 
 #include <sys/types.h>
+//YAMAUCHI
+#include <syslog.h>
+#include <unistd.h>
+#include <signal.h>
 
 #include <arpa/inet.h>
 #include <sys/queue.h>
@@ -44,6 +48,11 @@
 
 #include "pr-poll-array.h"
 #include "pr-poll-loop.h"
+
+
+#define SIG_LIVENESS (SIGRTMIN + 1)     /* report liveness of the disk */
+#define SIG_EXITREQ  (SIGRTMIN + 2)     /* exit request to inquisitor */
+#define SIG_RESTART  (SIGRTMIN + 4)     /* trigger restart of all failed disk */
 
 /*
  * Needed for creating nspr handle from unix fd
@@ -77,6 +86,7 @@ static struct pr_poll_loop_pre_poll_cb_entry	*pr_poll_loop_find_pre_poll_cb(
     pr_poll_loop_pre_poll_cb_fn pre_poll_cb);
 
 static int				 prepare_poll_array(struct pr_poll_loop *poll_loop);
+#define SIG_PCMK_UNHEALTHY  (SIGRTMIN + 5)
 
 /*
  * Helper functions definitions
@@ -541,12 +551,48 @@ pr_poll_loop_exec(struct pr_poll_loop *poll_loop)
 	int cb_res;
 	static PRPollDesc *pfds;
 	int res;
+        int sig, pid;
+        static sigset_t procmask;
+        siginfo_t sinfo;
+        static int first = 0;
+        struct timespec timeout;
+        timeout.tv_sec = 0;
+        timeout.tv_nsec = 0;
+
+        if (first == 0) {
+openlog("my_app", LOG_PID,LOG_USER);
+syslog(LOG_INFO, "#### YAMAUCHI #### pr_poll_loop_exec : SIGMASK set");
+                sigaddset(&procmask, SIGCHLD);
+                sigaddset(&procmask, SIGTERM);
+                sigaddset(&procmask, SIG_LIVENESS);
+                sigaddset(&procmask, SIG_EXITREQ);
+                sigaddset(&procmask, SIG_RESTART);
+                sigaddset(&procmask, SIGUSR1);
+                sigaddset(&procmask, SIGUSR2);
+                sigprocmask(SIG_BLOCK, &procmask, NULL);
+                first = 1;
+closelog();
+        }
 
 	if ((res = prepare_poll_array(poll_loop)) != 0) {
 		return (res);
 	}
 
 	pfds = poll_loop->poll_array.array;
+#if 1
+        pid = getpid();
+openlog("my_app", LOG_PID,LOG_USER);
+syslog(LOG_INFO, "#### YAMAUCHI #### pr_poll_loop_exec : pid = %d", pid);
+
+        sig = sigtimedwait(&procmask, &sinfo, &timeout);
+        if (sig > 0 ) {
+syslog(LOG_INFO, "#### YAMAUCHI #### pr_poll_loop_exec : GET1 SIGNAL pid = %d signal=%d sinfo.si_pid = %d", pid, sig, sinfo.si_pid);
+        } else {
+syslog(LOG_INFO, "#### YAMAUCHI #### pr_poll_loop_exec : NOT SIGNAL pid = %d ", pid);
+        }
+
+closelog();
+#endif
 
 	if ((poll_res = PR_Poll(pfds, pr_poll_array_size(&poll_loop->poll_array),
 	    timer_list_time_to_expire(&poll_loop->tlist))) > 0) {
