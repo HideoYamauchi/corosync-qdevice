@@ -87,7 +87,6 @@ static struct pr_poll_loop_pre_poll_cb_entry	*pr_poll_loop_find_pre_poll_cb(
     pr_poll_loop_pre_poll_cb_fn pre_poll_cb);
 
 static int				 prepare_poll_array(struct pr_poll_loop *poll_loop);
-#define SIG_PCMK_UNHEALTHY  (SIGRTMIN + 5)
 
 /*
  * Helper functions definitions

@@ -118,11 +118,6 @@ qdevice_run_main_loop(struct qdevice_instance *instance)
         sigaddset(&procmask, SIGTERM);
         sigaddset(&procmask, SIG_LIVENESS);
         sigaddset(&procmask, SIG_EXITREQ);
-        sigaddset(&procmask, SIG_TEST);
-        sigaddset(&procmask, SIG_PCMK_UNHEALTHY);
-        sigaddset(&procmask, SIG_RESTART);
-        sigaddset(&procmask, SIGUSR1);
-        sigaddset(&procmask, SIGUSR2);
         sigprocmask(SIG_BLOCK, &procmask, NULL);
 #endif
 
